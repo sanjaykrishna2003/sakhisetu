@@ -1,0 +1,51 @@
+{
+  "parameters": {
+    "assistant_name": {
+      "defaultValue": { "value": "SakhiSetu" },
+      "description": "Display name of the AI assistant shown across the app and system prompt.",
+      "valueType": "STRING"
+    },
+    "default_language": {
+      "defaultValue": { "value": "en" },
+      "description": "Default language code (en, ta, hi, tanglish, hinglish).",
+      "valueType": "STRING"
+    },
+    "voice_enabled": {
+      "defaultValue": { "value": "true" },
+      "description": "Master feature flag for Web Speech API voice input and playback.",
+      "valueType": "BOOLEAN"
+    },
+    "system_prompt_version": {
+      "defaultValue": { "value": "v1.0" },
+      "description": "Tracked version of the SakhiSetu safety and multilingual system prompt.",
+      "valueType": "STRING"
+    },
+    "max_response_length": {
+      "defaultValue": { "value": "1024" },
+      "description": "Maximum output tokens requested from Firebase AI Logic cloud fallback.",
+      "valueType": "NUMBER"
+    },
+    "available_languages": {
+      "defaultValue": { "value": "[\"en\",\"ta\",\"hi\",\"tanglish\",\"hinglish\"]" },
+      "description": "JSON array of enabled language codes in the UI.",
+      "valueType": "JSON"
+    },
+    "cloud_model_name": {
+      "defaultValue": { "value": "gemini-3.5-flash-lite" },
+      "description": "Supported Gemini model ID used by Firebase AI Logic cloud fallback.",
+      "valueType": "STRING"
+    },
+    "allow_cloud_fallback": {
+      "defaultValue": { "value": "true" },
+      "description": "Permits hybrid fallback to cloud Gemini when Gemini Nano is unavailable.",
+      "valueType": "BOOLEAN"
+    },
+    "feature_flags": {
+      "defaultValue": {
+        "value": "{\"documentAssistant\":true,\"eligibilityChecker\":true,\"hybridOnDevice\":true,\"voiceSynthesis\":true}"
+      },
+      "description": "Feature flags controlling SakhiSetu modules.",
+      "valueType": "JSON"
+    }
+  }
+}

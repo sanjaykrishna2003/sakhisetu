@@ -1,0 +1,318 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: users
+    // Document ID: {uid} (matches Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required, immutable, == auth.uid, 1..128 chars)
+    //   - name: string (required, 1..80 chars)
+    //   - email: string (required, 0..254 chars, empty string or valid email)
+    //   - preferredLanguage: string (required, enum: 'en' | 'ta' | 'hi' | 'tanglish' | 'hinglish')
+    //   - role: string (required, immutable, must equal 'user')
+    //   - createdAt: timestamp (required, immutable, recent server timestamp on create)
+    //
+    // Collection: userPreferences
+    // Document ID: {userId} (matches Firebase Auth UID)
+    // Fields:
+    //   - userId: string (required, immutable, == auth.uid, 1..128 chars)
+    //   - language: string (required, enum: 'en' | 'ta' | 'hi' | 'tanglish' | 'hinglish')
+    //   - voiceEnabled: bool (required)
+    //   - speechRate: number (required, 0.5..2.0)
+    //   - inferencePreference: string (required, enum: 'prefer_on_device' | 'only_on_device' | 'only_in_cloud')
+    //   - theme: string (required, enum: 'light' | 'lavender')
+    //
+    // Collection: conversations
+    // Document ID: {conversationId}
+    // Fields:
+    //   - conversationId: string (required, immutable, == conversationId, 1..128 chars)
+    //   - userId: string (required, immutable, == auth.uid, 1..128 chars)
+    //   - title: string (required, 1..120 chars)
+    //   - language: string (required, enum: 'en' | 'ta' | 'hi' | 'tanglish' | 'hinglish')
+    //   - createdAt: timestamp (required, immutable, recent server timestamp on create)
+    //   - updatedAt: timestamp (required, recent server timestamp on create/update)
+    //
+    // Collection: messages
+    // Document ID: {messageId}
+    // Fields:
+    //   - messageId: string (required, immutable, == messageId, 1..128 chars)
+    //   - conversationId: string (required, immutable, 1..128 chars, references owner's conversation)
+    //   - userId: string (required, immutable, == auth.uid, 1..128 chars)
+    //   - role: string (required, immutable, enum: 'user' | 'assistant')
+    //   - content: string (required, immutable, 1..12000 chars)
+    //   - language: string (required, immutable, enum: 'en' | 'ta' | 'hi' | 'tanglish' | 'hinglish')
+    //   - inferenceSource: string (optional, immutable, enum: 'ON_DEVICE' | 'IN_CLOUD' | 'UNKNOWN')
+    //   - timestamp: timestamp (required, immutable, recent server timestamp on create)
+    //
+    // Collection: savedSchemes
+    // Document ID: {savedSchemeId} (format: "${userId}_${schemeId}")
+    // Fields:
+    //   - savedSchemeId: string (required, immutable, == savedSchemeId, 3..210 chars)
+    //   - userId: string (required, immutable, == auth.uid, 1..128 chars)
+    //   - schemeId: string (required, immutable, 1..80 chars)
+    //   - savedAt: timestamp (required, recent server timestamp on create/re-save)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path by UID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user owns the existing document via its uid field
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    // Check if the authenticated user owns the existing document via its userId field
+    function isUserDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    // Verify uid hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist in resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate that a timestamp is recent (within the last 5 minutes and not in the future)
+    function isRecent(time) {
+      return time is timestamp &&
+        time > request.time - duration.value(5, 'm') &&
+        time <= request.time;
+    }
+
+    // Validate SupportedLanguage enum
+    function isValidLanguage(lang) {
+      return lang is string &&
+        lang in ['en', 'ta', 'hi', 'tanglish', 'hinglish'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return hasRequiredFields(['uid', 'name', 'email', 'preferredLanguage', 'role', 'createdAt']) &&
+        hasOnlyAllowedFields(['uid', 'name', 'email', 'preferredLanguage', 'role', 'createdAt']) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        data.email is string &&
+        data.email.size() <= 254 &&
+        (data.email == '' || isValidEmail(data.email)) &&
+        isValidLanguage(data.preferredLanguage) &&
+        data.role is string &&
+        data.role == 'user' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return hasRequiredFields(['userId', 'language', 'voiceEnabled', 'speechRate', 'inferencePreference', 'theme']) &&
+        hasOnlyAllowedFields(['userId', 'language', 'voiceEnabled', 'speechRate', 'inferencePreference', 'theme']) &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        isValidLanguage(data.language) &&
+        data.voiceEnabled is bool &&
+        data.speechRate is number &&
+        data.speechRate >= 0.5 &&
+        data.speechRate <= 2.0 &&
+        data.inferencePreference is string &&
+        data.inferencePreference in ['prefer_on_device', 'only_on_device', 'only_in_cloud'] &&
+        data.theme is string &&
+        data.theme in ['light', 'lavender'];
+    }
+
+    function isValidConversation(data, conversationId) {
+      return hasRequiredFields(['conversationId', 'userId', 'title', 'language', 'createdAt', 'updatedAt']) &&
+        hasOnlyAllowedFields(['conversationId', 'userId', 'title', 'language', 'createdAt', 'updatedAt']) &&
+        data.conversationId is string &&
+        data.conversationId.size() >= 1 &&
+        data.conversationId.size() <= 128 &&
+        data.conversationId == conversationId &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId == request.auth.uid &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        isValidLanguage(data.language) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, messageId) {
+      return hasRequiredFields(['messageId', 'conversationId', 'userId', 'role', 'content', 'language', 'timestamp']) &&
+        hasOnlyAllowedFields(['messageId', 'conversationId', 'userId', 'role', 'content', 'language', 'inferenceSource', 'timestamp']) &&
+        data.messageId is string &&
+        data.messageId.size() >= 1 &&
+        data.messageId.size() <= 128 &&
+        data.messageId == messageId &&
+        data.conversationId is string &&
+        data.conversationId.size() >= 1 &&
+        data.conversationId.size() <= 128 &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId == request.auth.uid &&
+        data.role is string &&
+        data.role in ['user', 'assistant'] &&
+        data.content is string &&
+        data.content.size() >= 1 &&
+        data.content.size() <= 12000 &&
+        isValidLanguage(data.language) &&
+        (!('inferenceSource' in data) || (
+          data.inferenceSource is string &&
+          data.inferenceSource in ['ON_DEVICE', 'IN_CLOUD', 'UNKNOWN']
+        )) &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidSavedScheme(data, savedSchemeId) {
+      return hasRequiredFields(['savedSchemeId', 'userId', 'schemeId', 'savedAt']) &&
+        hasOnlyAllowedFields(['savedSchemeId', 'userId', 'schemeId', 'savedAt']) &&
+        data.savedSchemeId is string &&
+        data.savedSchemeId.size() >= 3 &&
+        data.savedSchemeId.size() <= 210 &&
+        data.savedSchemeId == savedSchemeId &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId == request.auth.uid &&
+        data.schemeId is string &&
+        data.schemeId.size() >= 1 &&
+        data.schemeId.size() <= 80 &&
+        savedSchemeId == data.userId + '_' + data.schemeId &&
+        data.savedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users: contains PII (email), strictly owner-only read/create/update
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, uid) &&
+        isRecent(request.resource.data.createdAt);
+      allow update: if isOwner(uid) &&
+        isDocOwner() &&
+        uidNotModified() &&
+        isValidUser(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['uid', 'role', 'createdAt']);
+      allow delete: if false;
+    }
+
+    // User Preferences: strictly owner-only read/create/update (supports setDoc overwrite)
+    match /userPreferences/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidUserPreferences(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+        isUserDocOwner() &&
+        isValidUserPreferences(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['userId']);
+      allow delete: if false;
+    }
+
+    // Conversations: owner-only CRUD; aligns with where('userId', '==', userId), orderBy('updatedAt', 'desc')
+    match /conversations/{conversationId} {
+      allow read: if isUserDocOwner();
+      allow create: if isAuthenticated() &&
+        isValidConversation(request.resource.data, conversationId) &&
+        isRecent(request.resource.data.createdAt) &&
+        isRecent(request.resource.data.updatedAt);
+      allow update: if isUserDocOwner() &&
+        isValidConversation(request.resource.data, conversationId) &&
+        areImmutableFieldsUnchanged(['conversationId', 'userId', 'createdAt']) &&
+        isRecent(request.resource.data.updatedAt);
+      allow delete: if isUserDocOwner();
+    }
+
+    // Messages: owner-only read/create/delete; immutable once created; verified parent conversation ownership
+    match /messages/{messageId} {
+      allow read: if isUserDocOwner();
+      allow create: if isAuthenticated() &&
+        isValidMessage(request.resource.data, messageId) &&
+        isRecent(request.resource.data.timestamp) &&
+        exists(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)) &&
+        get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isUserDocOwner();
+    }
+
+    // Saved Schemes: owner-only read/create/update(re-save via setDoc)/delete; deterministic ID ${userId}_${schemeId}
+    match /savedSchemes/{savedSchemeId} {
+      allow read: if isUserDocOwner();
+      allow create: if isAuthenticated() &&
+        isValidSavedScheme(request.resource.data, savedSchemeId) &&
+        isRecent(request.resource.data.savedAt);
+      allow update: if isUserDocOwner() &&
+        isValidSavedScheme(request.resource.data, savedSchemeId) &&
+        areImmutableFieldsUnchanged(['savedSchemeId', 'userId', 'schemeId']) &&
+        (request.resource.data.savedAt == resource.data.savedAt ||
+          (isRecent(request.resource.data.savedAt) &&
+           request.resource.data.savedAt >= resource.data.savedAt));
+      allow delete: if isUserDocOwner();
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

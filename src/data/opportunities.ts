@@ -1,0 +1,108 @@
+import type { Opportunity } from '../types';
+
+export const CURATED_OPPORTUNITIES: Opportunity[] = [
+  {
+    id: 'opp-sidh-digital',
+    title: 'Skill India Digital Hub – Free Women Skilling Courses',
+    organization: 'National Skill Development Corporation (NSDC) / MSDE',
+    category: 'Skill Development',
+    mode: 'Hybrid',
+    summary:
+      'Access free online and center-based courses in tailoring, digital literacy, healthcare assistant roles, beauty & wellness, and financial accounting with verified certificates.',
+    eligibilitySummary: 'Open to Indian women aged 15+ with basic Aadhaar verification.',
+    officialUrl: 'https://www.skillindiadigital.gov.in/',
+    isCuratedOfficial: true,
+    lastVerified: '2026-10-15',
+  },
+  {
+    id: 'opp-wep-niti',
+    title: 'Women Entrepreneurship Platform (WEP)',
+    organization: 'NITI Aayog',
+    category: 'Entrepreneurship',
+    mode: 'Online',
+    summary:
+      'Unified government ecosystem connecting aspiring and established women founders to mentorship, incubation, compliance guidance, credit partners, and buyer networks.',
+    eligibilitySummary: 'Aspiring or existing women entrepreneurs across India.',
+    officialUrl: 'https://wep.gov.in/',
+    isCuratedOfficial: true,
+    lastVerified: '2026-10-15',
+  },
+  {
+    id: 'opp-mahila-e-haat',
+    title: 'ONDC & MSME Udyam Registration for Women Micro-Businesses',
+    organization: 'Ministry of MSME, Government of India',
+    category: 'Entrepreneurship',
+    mode: 'Online',
+    summary:
+      'Free online Udyam Registration gives home-based businesses, tailors, food makers, and artisans an official MSME certificate needed for subsidized loans and marketplace onboarding.',
+    eligibilitySummary: 'Any woman running a micro or small business in manufacturing or services.',
+    officialUrl: 'https://udyamregistration.gov.in/',
+    isCuratedOfficial: true,
+    lastVerified: '2026-10-15',
+  },
+  {
+    id: 'opp-nsp-scholarships',
+    title: 'National Scholarship Portal (NSP) – Central & State Scholarships',
+    organization: 'Ministry of Electronics & IT / Ministry of Education',
+    category: 'Scholarships',
+    mode: 'Online',
+    summary:
+      'Single official portal for pre-matric, post-matric, higher education, and merit-cum-means scholarships for girl students across central and state ministries.',
+    eligibilitySummary: 'Girl students meeting academic and family income norms of respective schemes.',
+    officialUrl: 'https://scholarships.gov.in/',
+    isCuratedOfficial: true,
+    lastVerified: '2026-10-15',
+  },
+  {
+    id: 'opp-rseti-training',
+    title: 'Rural Self Employment Training Institutes (RSETI)',
+    organization: 'Ministry of Rural Development & Lead Banks',
+    category: 'Training',
+    mode: 'Offline',
+    summary:
+      'Free residential and non-residential entrepreneurship training (dairy, tailoring, papad/pickle making, mobile repair, beauty parlour) with post-training bank credit linkage.',
+    eligibilitySummary: 'Rural unemployed youth and SHG women aged 18–45 years.',
+    officialUrl: 'https://nirdpr.org.in/',
+    isCuratedOfficial: true,
+    lastVerified: '2026-10-15',
+  },
+  {
+    id: 'opp-ncs-jobs',
+    title: 'National Career Service (NCS) – Verified Jobs & Career Counseling',
+    organization: 'Ministry of Labour & Employment',
+    category: 'Employment',
+    mode: 'Online',
+    summary:
+      'Free government job portal offering verified local and remote openings, work-from-home roles, resume building, and free career guidance for women job seekers.',
+    eligibilitySummary: 'Open to all job seekers aged 18+ across educational backgrounds.',
+    officialUrl: 'https://www.ncs.gov.in/',
+    isCuratedOfficial: true,
+    lastVerified: '2026-10-15',
+  },
+  {
+    id: 'opp-swayam-courses',
+    title: 'SWAYAM Free Higher Education & Employability Courses',
+    organization: 'Ministry of Education, Government of India',
+    category: 'Training',
+    mode: 'Online',
+    summary:
+      'Free online courses from IITs, IIMs, and central universities in spoken English, digital business skills, coding, teaching, and accounting.',
+    eligibilitySummary: 'Open to students, homemakers, and working women with zero course fee.',
+    officialUrl: 'https://swayam.gov.in/',
+    isCuratedOfficial: true,
+    lastVerified: '2026-10-15',
+  },
+  {
+    id: 'opp-jansamarth',
+    title: 'JanSamarth Portal – Credit-Linked Government Schemes',
+    organization: 'Government of India (12+ Credit-Linked Schemes)',
+    category: 'Entrepreneurship',
+    mode: 'Online',
+    summary:
+      'Official digital portal to check indicative subsidy and apply across education loans, agri loans, and women business loan schemes like MUDRA and Stand-Up India.',
+    eligibilitySummary: 'Indian citizens seeking credit-linked central government subsidies.',
+    officialUrl: 'https://www.jansamarth.in/',
+    isCuratedOfficial: true,
+    lastVerified: '2026-10-15',
+  },
+];
